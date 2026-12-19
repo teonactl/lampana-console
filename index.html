@@ -334,7 +334,7 @@
       <div class="subtitle">protocollo Enttec USB Pro &middot; via Web Serial</div>
     </div>
     <div class="toprow">
-      <span class="pill ok" id="battPill"><span class="dot"></span>batteria: in carica (USB)</span>
+      <span class="pill" id="battPill"><span class="dot"></span><span id="battLabel">batteria: non in carica</span></span>
       <span class="pill accent" id="selectionPill"><span class="dot"></span><span id="selectionLabel">nessun canale selezionato</span></span>
       <span class="pill" id="connPill"><span class="dot"></span><span id="connLabel">non connesso</span></span>
       <button class="primary" id="connectBtn">Connetti porta seriale</button>
@@ -1166,6 +1166,42 @@
   }
   function overlaps(a, b) { return a[0] <= b[1] && b[0] <= a[1]; }
 
+  // Prossimo channel libero (primo buco, non semplicemente l'ultimo+1 --
+  // cosi' resta corretto anche dopo cancellazioni o patch fuori ordine).
+  function nextFreeChannel() {
+    const used = new Set(state.patch.map((p) => p.channel));
+    let ch = 1;
+    while (used.has(ch)) ch++;
+    return ch;
+  }
+  // Primo address libero per un blocco lungo "count" canali: salta oltre
+  // ogni range gia' occupato finche' il blocco candidato non ci si sovrappone
+  // piu' -- risultato e' sempre "immediatamente successivo e libero", sia che
+  // si stia appendendo in coda sia che si stia riempiendo un buco lasciato
+  // da una cancellazione.
+  function nextFreeAddress(count) {
+    const ranges = state.patch.map(addrRange);
+    let addr = 1;
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const r of ranges) {
+        if (overlaps([addr, addr + count - 1], r)) { addr = r[1] + 1; changed = true; }
+      }
+    }
+    return Math.min(addr, 512);
+  }
+  // Ripropone channel/address liberi nel form, solo quando NON si sta
+  // modificando una riga esistente (in quel caso i valori restano quelli
+  // reali della riga, modificabili a mano per i casi particolari in cui si
+  // vuole patchare apposta su un address gia' in uso).
+  function suggestNextPatch() {
+    if (editingPatchId) return;
+    const prof = profileById(el("patchProfile").value);
+    el("patchChannel").value = nextFreeChannel();
+    el("patchAddress").value = nextFreeAddress(prof ? prof.channels.length : 1);
+  }
+
   function renderPatch() {
     const body = el("patchTableBody");
     body.innerHTML = "";
@@ -1209,6 +1245,7 @@
         saveState(); renderAll();
       });
     });
+    suggestNextPatch();
   }
 
   function resetPatchForm() {
@@ -1216,6 +1253,7 @@
     el("patchLabel").value = "";
     el("addPatchBtn").textContent = "Patch";
     el("cancelPatchEditBtn").hidden = true;
+    suggestNextPatch();
   }
 
   el("addPatchBtn").addEventListener("click", () => {
@@ -1238,13 +1276,13 @@
       state.patch.push({ id: uid(), channel, profileId, address, label });
       saveState();
       el("patchLabel").value = "";
-      el("patchChannel").value = channel + 1;
-      const prof = profileById(profileId);
-      el("patchAddress").value = address + (prof ? prof.channels.length : 1);
       renderAll();
+      el("patchLabel").focus();
     }
   });
   el("cancelPatchEditBtn").addEventListener("click", () => resetPatchForm());
+  el("patchProfile").addEventListener("change", () => suggestNextPatch());
+  el("patchLabel").addEventListener("keydown", (e) => { if (e.key === "Enter") el("addPatchBtn").click(); });
 
   // ---------- LIVE: fader bank canali ----------
   function renderChanGrid() {
@@ -1970,6 +2008,8 @@
     el("connLabel").textContent = connected ? "connesso" : "non connesso";
     el("connectBtn").textContent = connected ? "Disconnetti" : "Connetti porta seriale";
     for (const id of ["pingBtn", "blackoutAllBtn", "setCustomBtn", "syncTimeBtn"]) el(id).disabled = !connected;
+    el("battPill").classList.toggle("ok", connected);
+    el("battLabel").textContent = connected ? "batteria: in carica (USB)" : "batteria: non in carica";
   }
 
   function buildFrame(label, payload) {
