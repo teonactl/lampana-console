@@ -163,6 +163,24 @@
   .patch-form { display: grid; grid-template-columns: 90px 1.4fr 110px 1fr auto; gap: 10px; align-items: end; margin-bottom: 14px; }
   @media (max-width: 820px) { .patch-form { grid-template-columns: 1fr 1fr; } }
 
+  .new-palette-form { display: grid; grid-template-columns: 1fr 110px 110px auto; gap: 10px; align-items: end; margin-bottom: 14px; }
+  @media (max-width: 700px) { .new-palette-form { grid-template-columns: 1fr 1fr; } }
+  .palette-row { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; background: var(--surface-2); flex-wrap: wrap; margin-bottom: 8px; }
+  .palette-row .name { font-weight: 600; min-width: 140px; }
+  .palette-row .range-note { flex: 1; }
+  .category-tabs { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
+  .category-tabs button { padding: 5px 12px; font-size: 12px; border-radius: 999px; }
+  .category-tabs button.active { background: var(--accent); color: var(--accent-ink, #fff); border-color: transparent; }
+  .preset-tag.cat-colore { background: color-mix(in srgb, var(--good) 20%, var(--surface-2)); }
+  .preset-tag.cat-posizione { background: color-mix(in srgb, var(--accent) 18%, var(--surface-2)); }
+
+  .effect-card { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--surface-2); }
+  .effect-card.running { border-color: var(--good); box-shadow: 0 0 0 1px var(--good) inset; }
+  .effect-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .effect-head .name-input { font-weight: 600; flex: 1; min-width: 140px; }
+  .effect-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .effect-actions { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+
   /* command line stile Eos */
   .cmdline-row { display: flex; gap: 8px; margin-top: 4px; }
   .cmdline-row input {
@@ -346,6 +364,7 @@
     <button class="tab-btn" data-tab="patch">Patch</button>
     <button class="tab-btn" data-tab="preset">Preset</button>
     <button class="tab-btn" data-tab="submaster">Submaster</button>
+    <button class="tab-btn" data-tab="effects">Effetti</button>
     <button class="tab-btn" data-tab="cue">Cue</button>
     <button class="tab-btn" data-tab="buttons">Pulsanti</button>
     <button class="tab-btn" data-tab="setup">Setup</button>
@@ -456,16 +475,31 @@
   <div class="page" data-page="preset" hidden>
     <section>
       <div class="section-head"><div><div class="eyebrow">Crea un preset per un tipo di fixture</div><h2>Nuovo preset</h2></div></div>
-      <div>
-        <label class="field-label" for="presetProfileSelect">Tipo di fixture</label>
-        <select id="presetProfileSelect"></select>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:160px;">
+          <label class="field-label" for="presetProfileSelect">Tipo di fixture</label>
+          <select id="presetProfileSelect"></select>
+        </div>
+        <div>
+          <label class="field-label" for="presetCategorySelect">Categoria</label>
+          <select id="presetCategorySelect">
+            <option value="generico">Generico</option>
+            <option value="colore">Colore</option>
+          </select>
+        </div>
       </div>
       <div class="fader-bank" id="presetBuildGrid"></div>
       <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;">
         <div style="flex:1;min-width:160px;"><label class="field-label" for="presetNewName">Nome preset</label><input type="text" id="presetNewName" placeholder="es. Rosso pieno" style="width:100%;"></div>
         <button class="primary" id="savePresetBtn">Salva preset</button>
+        <button class="ghost" id="genColorPresetsBtn" title="Rileva canali Red/Green/Blue/White/Amber/Dimmer dal nome e crea in automatico i colori pieni corrispondenti">Genera colori di base</button>
       </div>
-      <div class="preset-tags" id="presetExistingList" style="margin-top:14px;"></div>
+      <div class="category-tabs" id="presetCategoryTabs">
+        <button class="active" data-cat-filter="tutti">Tutti</button>
+        <button data-cat-filter="generico">Generico</button>
+        <button data-cat-filter="colore">Colore</button>
+      </div>
+      <div class="preset-tags" id="presetExistingList"></div>
     </section>
 
     <section>
@@ -475,6 +509,17 @@
         <div><label class="field-label" for="presetApplyPreset">Preset</label><select id="presetApplyPreset"></select></div>
         <button class="primary" id="presetApplyBtn">Applica</button>
       </div>
+    </section>
+
+    <section>
+      <div class="section-head"><div><div class="eyebrow">Posizioni pan/tilt riutilizzabili, in %, da affinare per singolo motorizzato</div><h2>Palette Posizione/Movimento</h2></div></div>
+      <div class="new-palette-form">
+        <div><label class="field-label" for="posPaletteName">Nome</label><input type="text" id="posPaletteName" placeholder="es. Centro palco"></div>
+        <div><label class="field-label" for="posPalettePan">Pan (%)</label><input type="number" id="posPalettePan" min="0" max="100" value="50"></div>
+        <div><label class="field-label" for="posPaletteTilt">Tilt (%)</label><input type="number" id="posPaletteTilt" min="0" max="100" value="50"></div>
+        <button class="primary" id="addPosPaletteBtn">Salva</button>
+      </div>
+      <div id="posPaletteList"></div>
     </section>
   </div>
 
@@ -487,6 +532,18 @@
       </div>
       <div class="fader-bank" id="subList"></div>
       <div class="cmd-hint">seleziona dei channel nella pagina Live, poi "Reg" qui per catturarne i livelli attuali nel submaster</div>
+    </section>
+  </div>
+
+  <!-- ===== EFFETTI ===== -->
+  <div class="page" data-page="effects" hidden>
+    <section>
+      <div class="section-head">
+        <div><div class="eyebrow">Onde/chase, cerchi per motorizzati, strobe &mdash; attivabili dalle cue</div><h2>Effetti</h2></div>
+        <button id="addEffectBtn">+ Nuovo effetto</button>
+      </div>
+      <div class="cmd-hint">Onda/Strobe: seleziona i channel nella pagina Live, nell'ordine in cui devono scorrere, poi "Cattura selezione" qui sotto. Cerchio: scegli i due channel esatti di Pan e Tilt (per nome, dal profilo della fixture). Avvia/Ferma qui per provare dal vivo; "registra" una cue mentre un effetto e' in corso per farlo ripartire automaticamente col GO di quella cue.</div>
+      <div id="effectList" style="display:flex; flex-direction:column; gap:12px; margin-top:12px;"></div>
     </section>
   </div>
 
@@ -599,7 +656,15 @@
     if (c.fadeInSeconds == null) c.fadeInSeconds = c.fadeSeconds != null ? c.fadeSeconds : 2;
     if (c.fadeOutSeconds == null) c.fadeOutSeconds = c.fadeSeconds != null ? c.fadeSeconds : 2;
     if (c.note == null) c.note = "";
+    if (!Array.isArray(c.effectsRunning)) c.effectsRunning = [];
     return c;
+  }
+  function defaultPositionPalettes() {
+    return [
+      { id: "pos-centro", name: "Centro", pan: 50, tilt: 50 },
+      { id: "pos-sx", name: "Sinistra", pan: 25, tilt: 50 },
+      { id: "pos-dx", name: "Destra", pan: 75, tilt: 50 },
+    ];
   }
 
   function loadState() {
@@ -615,6 +680,8 @@
           o.patch = (o.patch || []).map((pt, i) => ({ channel: i + 1, ...pt }));
           o.cues = (o.cues || []).map(migrateCue);
           o.submasters = o.submasters || [];
+          o.effects = o.effects || [];
+          o.positionPalettes = o.positionPalettes || defaultPositionPalettes();
           for (const p of o.profiles || []) if (!Array.isArray(p.presets)) p.presets = [];
           return o;
         }
@@ -629,6 +696,8 @@
       ],
       cues: [],
       submasters: [],
+      effects: [],
+      positionPalettes: defaultPositionPalettes(),
     };
   }
 
@@ -636,9 +705,15 @@
   if (!Array.isArray(state.cues)) state.cues = [];
   if (!Array.isArray(state.submasters)) state.submasters = [];
   if (!Array.isArray(state.buttons)) state.buttons = [];
+  if (!Array.isArray(state.effects)) state.effects = [];
+  if (!Array.isArray(state.positionPalettes)) state.positionPalettes = defaultPositionPalettes();
   if (typeof state.master !== "number") state.master = 100;
-  for (const p of state.profiles) if (!Array.isArray(p.presets)) p.presets = [];
+  for (const p of state.profiles) {
+    if (!Array.isArray(p.presets)) p.presets = [];
+    for (const pr of p.presets) if (!pr.category) pr.category = "generico";
+  }
   state.patch.forEach((pt, i) => { if (pt.channel == null) pt.channel = i + 1; });
+  state.cues.forEach(migrateCue);
 
   function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
   function uid() { return Math.random().toString(36).slice(2, 9); }
@@ -700,12 +775,119 @@
         if (addr >= 1 && addr < output.length) output[addr] = Math.round(output[addr] * masterK);
       }
     }
+    applyEffectsToOutput(performance.now());
     if (blackoutActive) output.fill(0);
   }
   function pushOut() {
     recomputeOutput();
     renderChanGrid();
     sendDmxFrame().catch((e) => logLine("err", e.message));
+  }
+
+  // ---------- EFFETTI: onde/chase, cerchi pan/tilt, strobe ----------
+  // Girano come un livello finale, applicato DOPO base+submaster+master
+  // (recomputeOutput sopra) e PRIMA del blackout (che deve continuare a
+  // vincere sempre su tutto). Mentre un effetto e' in corso controlla i
+  // suoi channel in assoluto (non in HTP) -- per pan/tilt/colore non avrebbe
+  // senso "prendere il piu' alto tra due posizioni", quindi l'ultimo
+  // effetto della lista vince se due si sovrappongono sullo stesso address.
+  function effectById(id) { return state.effects.find((e) => e.id === id); }
+  function clampByte(v) { return Math.max(0, Math.min(255, Math.round(v))); }
+  function clampPct(v) { return Math.max(0, Math.min(100, parseInt(v, 10) || 0)); }
+  function addrForPatchId(id) {
+    const pt = patchById(id);
+    if (!pt) return null;
+    const prof = profileById(pt.profileId);
+    if (!prof) return null;
+    return pt.address + levelIndex(prof);
+  }
+  // Elenco di OGNI singolo canale indirizzabile di ogni fixture patchata
+  // (non solo il canale dimmer/livello) -- serve per i picker Pan/Tilt, dove
+  // serve scegliere esattamente il sotto-canale giusto dentro il profilo.
+  function addressableSlotOptions(selectedAddr) {
+    let html = `<option value="">-- scegli --</option>`;
+    for (const pt of [...state.patch].sort((a, b) => a.channel - b.channel)) {
+      const prof = profileById(pt.profileId);
+      if (!prof) continue;
+      prof.channels.forEach((chanName, idx) => {
+        const addr = pt.address + idx;
+        html += `<option value="${addr}" ${addr === selectedAddr ? "selected" : ""}>ch${pt.channel} ${escapeHtml(pt.label || prof.name)} &middot; ${escapeHtml(chanName)} (#${addr})</option>`;
+      });
+    }
+    return html;
+  }
+  function applyEffectsToOutput(nowMs) {
+    for (const eff of state.effects) {
+      if (!eff.running) continue;
+      const elapsedSec = (nowMs - eff.startedAt) / 1000;
+      const basePhase = (elapsedSec / Math.max(0.02, eff.speedSec)) * 2 * Math.PI * eff.direction;
+      if (eff.type === "wave") {
+        eff.channelIds.forEach((pid, idx) => {
+          const addr = addrForPatchId(pid);
+          if (addr == null) return;
+          const phase = basePhase + idx * (eff.phaseDeg * Math.PI / 180);
+          const wrapped = ((phase % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+          let unit;
+          if (eff.shape === "square") unit = wrapped < (2 * Math.PI * eff.size / 100) ? 1 : -1;
+          else if (eff.shape === "sawtooth") unit = (wrapped / (2 * Math.PI)) * 2 - 1;
+          else unit = Math.sin(wrapped);
+          const amp = (eff.size / 100) * 127.5;
+          const centerVal = (eff.center / 100) * 255;
+          output[addr] = clampByte(centerVal + unit * amp);
+        });
+      } else if (eff.type === "circle") {
+        if (eff.panAddr) output[eff.panAddr] = clampByte((eff.centerPan / 100) * 255 + Math.sin(basePhase) * (eff.sizePan / 100) * 127.5);
+        if (eff.tiltAddr) output[eff.tiltAddr] = clampByte((eff.centerTilt / 100) * 255 + Math.cos(basePhase) * (eff.sizeTilt / 100) * 127.5);
+      } else if (eff.type === "strobe") {
+        const wrapped = ((basePhase % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+        const on = wrapped < (2 * Math.PI * eff.size / 100);
+        eff.channelIds.forEach((pid) => {
+          const addr = addrForPatchId(pid);
+          if (addr != null) output[addr] = on ? 255 : 0;
+        });
+      }
+    }
+  }
+  // Loop rAF autonomo: parte quando serve, si ferma da solo quando nessun
+  // effetto e' piu' attivo (niente lavoro sprecato quando non si usano).
+  let effectsLoopHandle = null;
+  let lastEffectsSend = 0;
+  function effectsLoopTick() {
+    if (!state.effects.some((e) => e.running)) { effectsLoopHandle = null; return; }
+    recomputeOutput();
+    renderChanGrid();
+    renderParamPanel();
+    const now = performance.now();
+    if (now - lastEffectsSend >= 30) { sendDmxFrame().catch((e) => logLine("err", e.message)); lastEffectsSend = now; }
+    effectsLoopHandle = requestAnimationFrame(effectsLoopTick);
+  }
+  function ensureEffectsLoop() {
+    if (effectsLoopHandle == null && state.effects.some((e) => e.running)) {
+      effectsLoopHandle = requestAnimationFrame(effectsLoopTick);
+    }
+  }
+  function setEffectRunning(id, running) {
+    const eff = effectById(id);
+    if (!eff) return;
+    eff.running = running;
+    if (running) eff.startedAt = performance.now();
+    saveState(); renderEffects(); ensureEffectsLoop(); pushOut();
+  }
+  // Richiamato dal GO di una cue: porta il set di effetti attivi a
+  // combaciare esattamente con quanto registrato nella cue. Un effetto gia'
+  // in corso e gia' presente nella cue NON viene riavviato (fase continua,
+  // niente scatti), coerente con l'idea che una cue descrive "quali
+  // situazioni luminose devono essere attive", non "fai ripartire tutto".
+  function applyCueEffects(ids) {
+    const want = new Set(ids || []);
+    let startedAny = false;
+    for (const eff of state.effects) {
+      const shouldRun = want.has(eff.id);
+      if (shouldRun && !eff.running) { eff.running = true; eff.startedAt = performance.now(); startedAny = true; }
+      else if (!shouldRun && eff.running) { eff.running = false; }
+    }
+    saveState(); renderEffects();
+    if (startedAny) ensureEffectsLoop();
   }
 
   // ---------- PATCH: libreria profili ----------
@@ -1464,6 +1646,151 @@
     saveState(); renderSubmasters();
   });
 
+  // ---------- EFFETTI: UI ----------
+  function positionPaletteOptions() {
+    let html = `<option value="">-- carica da palette --</option>`;
+    for (const p of state.positionPalettes) html += `<option value="${p.id}">${escapeHtml(p.name)} (${p.pan}/${p.tilt})</option>`;
+    return html;
+  }
+  function renderEffects() {
+    const list = el("effectList");
+    list.innerHTML = "";
+    if (state.effects.length === 0) { list.innerHTML = `<div class="console-empty">nessun effetto &mdash; clicca "+ Nuovo effetto"</div>`; return; }
+    for (const eff of state.effects) {
+      const chaseLabel = eff.channelIds.length
+        ? eff.channelIds.map((id) => { const pt = patchById(id); return pt ? pt.channel : "?"; }).join(", ")
+        : "nessuno";
+      const card = document.createElement("div");
+      card.className = "effect-card" + (eff.running ? " running" : "");
+      card.innerHTML = `
+        <div class="effect-head">
+          <input type="text" class="name-input" value="${escapeHtml(eff.name)}" data-eff-name="${eff.id}">
+          <select data-eff-type="${eff.id}">
+            <option value="wave" ${eff.type === "wave" ? "selected" : ""}>Onda / Chase</option>
+            <option value="circle" ${eff.type === "circle" ? "selected" : ""}>Cerchio (Pan/Tilt)</option>
+            <option value="strobe" ${eff.type === "strobe" ? "selected" : ""}>Strobe</option>
+          </select>
+          <span class="pill ${eff.running ? "ok" : ""}"><span class="dot"></span>${eff.running ? "in corso" : "fermo"}</span>
+          <div class="effect-actions">
+            <button class="${eff.running ? "" : "primary"}" data-eff-toggle="${eff.id}">${eff.running ? "Stop" : "Avvia"}</button>
+            <button class="danger" data-eff-del="${eff.id}" title="Elimina">&times;</button>
+          </div>
+        </div>
+        <div class="effect-fields" ${eff.type !== "wave" ? "hidden" : ""}>
+          <div><label class="field-label">Channel (ordine fase)</label><div class="range-note">${chaseLabel}</div><button class="small ghost" data-eff-capture="${eff.id}">Cattura selezione</button></div>
+          <div><label class="field-label">Forma</label>
+            <select data-eff-shape="${eff.id}">
+              <option value="sine" ${eff.shape === "sine" ? "selected" : ""}>Sinusoide</option>
+              <option value="square" ${eff.shape === "square" ? "selected" : ""}>Quadra (chase on/off)</option>
+              <option value="sawtooth" ${eff.shape === "sawtooth" ? "selected" : ""}>Dente di sega</option>
+            </select>
+          </div>
+          <div><label class="field-label">Centro (%)</label><input type="number" min="0" max="100" value="${eff.center}" data-eff-center="${eff.id}"></div>
+          <div><label class="field-label">Ampiezza (%)</label><input type="number" min="0" max="100" value="${eff.size}" data-eff-size="${eff.id}"></div>
+          <div><label class="field-label" title="0 = tutti i channel in fase, valori piu' alti fanno scorrere l'onda lungo il gruppo">Sfasamento (&deg;)</label><input type="number" min="0" max="359" value="${eff.phaseDeg}" data-eff-phase="${eff.id}"></div>
+          <div><label class="field-label">Periodo (s)</label><input type="number" min="0.05" step="0.05" value="${eff.speedSec}" data-eff-speed="${eff.id}"></div>
+          <div><label class="field-label">Verso</label>
+            <select data-eff-dir="${eff.id}"><option value="1" ${eff.direction === 1 ? "selected" : ""}>avanti</option><option value="-1" ${eff.direction === -1 ? "selected" : ""}>indietro</option></select>
+          </div>
+        </div>
+        <div class="effect-fields" ${eff.type !== "circle" ? "hidden" : ""}>
+          <div><label class="field-label">Channel Pan</label><select data-eff-pan="${eff.id}">${addressableSlotOptions(eff.panAddr)}</select></div>
+          <div><label class="field-label">Channel Tilt</label><select data-eff-tilt="${eff.id}">${addressableSlotOptions(eff.tiltAddr)}</select></div>
+          <div><label class="field-label">Posizione centrale</label><select data-eff-pospalette="${eff.id}">${positionPaletteOptions()}</select></div>
+          <div><label class="field-label">Centro Pan (%)</label><input type="number" min="0" max="100" value="${eff.centerPan}" data-eff-centerpan="${eff.id}"></div>
+          <div><label class="field-label">Centro Tilt (%)</label><input type="number" min="0" max="100" value="${eff.centerTilt}" data-eff-centertilt="${eff.id}"></div>
+          <div><label class="field-label">Ampiezza Pan (%)</label><input type="number" min="0" max="100" value="${eff.sizePan}" data-eff-sizepan="${eff.id}"></div>
+          <div><label class="field-label">Ampiezza Tilt (%)</label><input type="number" min="0" max="100" value="${eff.sizeTilt}" data-eff-sizetilt="${eff.id}"></div>
+          <div><label class="field-label">Periodo (s)</label><input type="number" min="0.1" step="0.1" value="${eff.speedSec}" data-eff-speed="${eff.id}"></div>
+          <div><label class="field-label">Verso</label>
+            <select data-eff-dir="${eff.id}"><option value="1" ${eff.direction === 1 ? "selected" : ""}>orario</option><option value="-1" ${eff.direction === -1 ? "selected" : ""}>antiorario</option></select>
+          </div>
+        </div>
+        <div class="effect-fields" ${eff.type !== "strobe" ? "hidden" : ""}>
+          <div><label class="field-label">Channel (tutti insieme)</label><div class="range-note">${chaseLabel}</div><button class="small ghost" data-eff-capture="${eff.id}">Cattura selezione</button></div>
+          <div><label class="field-label">Periodo (s)</label><input type="number" min="0.02" step="0.02" value="${eff.speedSec}" data-eff-speed="${eff.id}"></div>
+          <div><label class="field-label">Acceso (% ciclo)</label><input type="number" min="1" max="99" value="${eff.size}" data-eff-size="${eff.id}"></div>
+        </div>
+      `;
+      list.appendChild(card);
+    }
+    list.querySelectorAll("[data-eff-name]").forEach((input) => input.addEventListener("change", () => {
+      const eff = effectById(input.getAttribute("data-eff-name")); if (eff) { eff.name = input.value.trim() || eff.name; saveState(); }
+    }));
+    list.querySelectorAll("[data-eff-type]").forEach((sel) => sel.addEventListener("change", () => {
+      const eff = effectById(sel.getAttribute("data-eff-type")); if (eff) { eff.type = sel.value; saveState(); renderEffects(); }
+    }));
+    list.querySelectorAll("[data-eff-shape]").forEach((sel) => sel.addEventListener("change", () => {
+      const eff = effectById(sel.getAttribute("data-eff-shape")); if (eff) { eff.shape = sel.value; saveState(); }
+    }));
+    list.querySelectorAll("[data-eff-dir]").forEach((sel) => sel.addEventListener("change", () => {
+      const eff = effectById(sel.getAttribute("data-eff-dir")); if (eff) { eff.direction = parseInt(sel.value, 10); saveState(); }
+    }));
+    list.querySelectorAll("[data-eff-pan]").forEach((sel) => sel.addEventListener("change", () => {
+      const eff = effectById(sel.getAttribute("data-eff-pan")); if (eff) { eff.panAddr = sel.value ? parseInt(sel.value, 10) : null; saveState(); }
+    }));
+    list.querySelectorAll("[data-eff-tilt]").forEach((sel) => sel.addEventListener("change", () => {
+      const eff = effectById(sel.getAttribute("data-eff-tilt")); if (eff) { eff.tiltAddr = sel.value ? parseInt(sel.value, 10) : null; saveState(); }
+    }));
+    list.querySelectorAll("[data-eff-pospalette]").forEach((sel) => sel.addEventListener("change", () => {
+      const eff = effectById(sel.getAttribute("data-eff-pospalette"));
+      const pal = state.positionPalettes.find((p) => p.id === sel.value);
+      if (eff && pal) { eff.centerPan = pal.pan; eff.centerTilt = pal.tilt; saveState(); renderEffects(); }
+    }));
+    list.querySelectorAll("[data-eff-center]").forEach((input) => input.addEventListener("change", () => {
+      const eff = effectById(input.getAttribute("data-eff-center")); if (eff) { eff.center = clampPct(input.value); saveState(); }
+    }));
+    list.querySelectorAll("[data-eff-size]").forEach((input) => input.addEventListener("change", () => {
+      const eff = effectById(input.getAttribute("data-eff-size")); if (eff) { eff.size = clampPct(input.value); saveState(); }
+    }));
+    list.querySelectorAll("[data-eff-phase]").forEach((input) => input.addEventListener("change", () => {
+      const eff = effectById(input.getAttribute("data-eff-phase")); if (eff) { eff.phaseDeg = ((parseInt(input.value, 10) || 0) % 360 + 360) % 360; saveState(); }
+    }));
+    list.querySelectorAll("[data-eff-speed]").forEach((input) => input.addEventListener("change", () => {
+      const eff = effectById(input.getAttribute("data-eff-speed")); if (eff) { eff.speedSec = Math.max(0.02, parseFloat(input.value) || 1); saveState(); }
+    }));
+    list.querySelectorAll("[data-eff-centerpan]").forEach((input) => input.addEventListener("change", () => {
+      const eff = effectById(input.getAttribute("data-eff-centerpan")); if (eff) { eff.centerPan = clampPct(input.value); saveState(); }
+    }));
+    list.querySelectorAll("[data-eff-centertilt]").forEach((input) => input.addEventListener("change", () => {
+      const eff = effectById(input.getAttribute("data-eff-centertilt")); if (eff) { eff.centerTilt = clampPct(input.value); saveState(); }
+    }));
+    list.querySelectorAll("[data-eff-sizepan]").forEach((input) => input.addEventListener("change", () => {
+      const eff = effectById(input.getAttribute("data-eff-sizepan")); if (eff) { eff.sizePan = clampPct(input.value); saveState(); }
+    }));
+    list.querySelectorAll("[data-eff-sizetilt]").forEach((input) => input.addEventListener("change", () => {
+      const eff = effectById(input.getAttribute("data-eff-sizetilt")); if (eff) { eff.sizeTilt = clampPct(input.value); saveState(); }
+    }));
+    list.querySelectorAll("[data-eff-capture]").forEach((btn) => btn.addEventListener("click", () => {
+      const eff = effectById(btn.getAttribute("data-eff-capture"));
+      if (!eff) return;
+      if (selection.size === 0) { logLine("err", "nessun channel selezionato (vai nella pagina Live e selezionali nell'ordine voluto)"); return; }
+      eff.channelIds = [...selection];
+      saveState(); renderEffects();
+      logLine("sys", `effetto "${eff.name}": ${eff.channelIds.length} channel catturati`);
+    }));
+    list.querySelectorAll("[data-eff-toggle]").forEach((btn) => btn.addEventListener("click", () => {
+      const eff = effectById(btn.getAttribute("data-eff-toggle"));
+      if (eff) setEffectRunning(eff.id, !eff.running);
+    }));
+    list.querySelectorAll("[data-eff-del]").forEach((btn) => btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-eff-del");
+      const eff = effectById(id);
+      if (!confirm(`Eliminare l'effetto "${eff ? eff.name : id}"?`)) return;
+      state.effects = state.effects.filter((e) => e.id !== id);
+      saveState(); renderEffects(); pushOut();
+    }));
+  }
+  el("addEffectBtn").addEventListener("click", () => {
+    state.effects.push({
+      id: uid(), name: `Effetto ${state.effects.length + 1}`, type: "wave",
+      channelIds: [], shape: "sine", center: 50, size: 50, phaseDeg: 45, speedSec: 2, direction: 1,
+      panAddr: null, tiltAddr: null, centerPan: 50, centerTilt: 50, sizePan: 50, sizeTilt: 50,
+      running: false, startedAt: 0,
+    });
+    saveState(); renderEffects();
+  });
+
   // ---------- PRESET ----------
   function renderPresetBuildGrid() {
     const profId = el("presetProfileSelect").value;
@@ -1490,15 +1817,18 @@
     });
   }
 
+  let presetCategoryFilter = "tutti";
   function renderPresetExistingList() {
     const profId = el("presetProfileSelect").value;
     const prof = profileById(profId);
     const listEl = el("presetExistingList");
     listEl.innerHTML = "";
-    if (!prof || (prof.presets || []).length === 0) { listEl.innerHTML = `<span class="range-note">nessun preset salvato per questo profilo</span>`; return; }
-    for (const pr of prof.presets) {
+    if (!prof) { listEl.innerHTML = `<span class="range-note">nessun preset salvato per questo profilo</span>`; return; }
+    const shown = (prof.presets || []).filter((pr) => presetCategoryFilter === "tutti" || (pr.category || "generico") === presetCategoryFilter);
+    if (shown.length === 0) { listEl.innerHTML = `<span class="range-note">nessun preset${presetCategoryFilter !== "tutti" ? ` (categoria "${presetCategoryFilter}")` : ""} per questo profilo</span>`; return; }
+    for (const pr of shown) {
       const tag = document.createElement("span");
-      tag.className = "preset-tag";
+      tag.className = `preset-tag cat-${pr.category || "generico"}`;
       tag.innerHTML = `${escapeHtml(pr.name)}<button data-del-preset="${prof.id}:${pr.id}" title="elimina">&times;</button>`;
       listEl.appendChild(tag);
     }
@@ -1541,10 +1871,18 @@
     renderPresetBuildGrid();
     renderPresetExistingList();
     renderPresetApplyOptions();
+    renderPositionPalettes();
   }
 
   el("presetProfileSelect").addEventListener("change", () => { renderPresetBuildGrid(); renderPresetExistingList(); });
   el("presetApplyChannel").addEventListener("change", renderPresetApplyPresetOptions);
+  el("presetCategoryTabs").querySelectorAll("[data-cat-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      presetCategoryFilter = btn.getAttribute("data-cat-filter");
+      el("presetCategoryTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === btn));
+      renderPresetExistingList();
+    });
+  });
 
   el("savePresetBtn").addEventListener("click", () => {
     const profId = el("presetProfileSelect").value;
@@ -1556,13 +1894,113 @@
       return input ? Math.max(0, Math.min(255, parseInt(input.value, 10) || 0)) : 0;
     });
     if (!prof.presets) prof.presets = [];
-    prof.presets.push({ id: uid(), name, values });
+    prof.presets.push({ id: uid(), name, values, category: el("presetCategorySelect").value });
     saveState();
     el("presetNewName").value = "";
     renderPresetExistingList();
     renderPresetApplyOptions();
     renderProfiles();
     logLine("sys", `preset "${name}" salvato su ${prof.name}`);
+  });
+
+  // Rileva Red/Green/Blue/White/Amber dal NOME del canale (stesso spirito
+  // euristico di levelIndex() per il dimmer) e genera colori pieni pronti
+  // all'uso -- i preset qui sono snapshot assoluti di TUTTI i channel del
+  // profilo (vedi presetApplyBtn sotto), quindi ogni colore generato include
+  // anche il canale dimmer/livello a 255, altrimenti applicarlo spegnerebbe
+  // la fixture invece di colorarla.
+  function detectChannelIdx(prof, regex) {
+    const i = prof.channels.findIndex((c) => regex.test(c));
+    return i >= 0 ? i : null;
+  }
+  el("genColorPresetsBtn").addEventListener("click", () => {
+    const prof = profileById(el("presetProfileSelect").value);
+    if (!prof) { logLine("err", "scegli prima un tipo di fixture"); return; }
+    const idxR = detectChannelIdx(prof, /red/i);
+    const idxG = detectChannelIdx(prof, /green/i);
+    const idxB = detectChannelIdx(prof, /blue/i);
+    const idxW = detectChannelIdx(prof, /white/i);
+    const idxA = detectChannelIdx(prof, /amber/i);
+    if (idxR == null && idxG == null && idxB == null && idxW == null && idxA == null) {
+      logLine("err", `nessun canale Red/Green/Blue/White/Amber riconosciuto nei nomi del profilo "${prof.name}"`);
+      return;
+    }
+    const idxDim = levelIndex(prof);
+    const n = prof.channels.length;
+    const blank = () => new Array(n).fill(0);
+    const withDim = (v) => { v[idxDim] = 255; return v; };
+    const colors = [];
+    if (idxR != null) { const v = blank(); v[idxR] = 255; colors.push(["Rosso pieno", withDim(v)]); }
+    if (idxG != null) { const v = blank(); v[idxG] = 255; colors.push(["Verde pieno", withDim(v)]); }
+    if (idxB != null) { const v = blank(); v[idxB] = 255; colors.push(["Blu pieno", withDim(v)]); }
+    if (idxA != null) { const v = blank(); v[idxA] = 255; colors.push(["Ambra pieno", withDim(v)]); }
+    if (idxW != null) { const v = blank(); v[idxW] = 255; colors.push(["Bianco (W)", withDim(v)]); }
+    if (idxR != null && idxG != null && idxB != null) {
+      const v = blank(); v[idxR] = 255; v[idxG] = 255; v[idxB] = 255; colors.push(["Bianco (RGB)", withDim(v)]);
+    }
+    colors.push(["Nero / Out", blank()]);
+    if (!prof.presets) prof.presets = [];
+    let added = 0;
+    for (const [name, values] of colors) {
+      if (prof.presets.some((pr) => pr.name === name)) continue;
+      prof.presets.push({ id: uid(), name, values, category: "colore" });
+      added++;
+    }
+    saveState(); renderPresetExistingList(); renderPresetApplyOptions(); renderProfiles();
+    logLine("sys", `${added} preset colore generati per "${prof.name}"${added < colors.length ? ` (${colors.length - added} gia' presenti, saltati)` : ""}`);
+  });
+
+  // ---------- PRESET: palette Posizione/Movimento (pan/tilt in %) ----------
+  function renderPositionPalettes() {
+    const list = el("posPaletteList");
+    list.innerHTML = "";
+    if (state.positionPalettes.length === 0) { list.innerHTML = `<div class="console-empty">nessuna palette posizione salvata</div>`; return; }
+    for (const p of state.positionPalettes) {
+      const row = document.createElement("div");
+      row.className = "palette-row";
+      row.innerHTML = `
+        <span class="name">${escapeHtml(p.name)}</span>
+        <span class="range-note">pan ${p.pan}% &middot; tilt ${p.tilt}%</span>
+        <div class="row-actions">
+          <button data-pos-edit="${p.id}">Modifica</button>
+          <button class="danger" data-pos-del="${p.id}">&times;</button>
+        </div>
+      `;
+      list.appendChild(row);
+    }
+    list.querySelectorAll("[data-pos-edit]").forEach((btn) => btn.addEventListener("click", () => {
+      const p = state.positionPalettes.find((x) => x.id === btn.getAttribute("data-pos-edit"));
+      if (!p) return;
+      el("posPaletteName").value = p.name;
+      el("posPalettePan").value = p.pan;
+      el("posPaletteTilt").value = p.tilt;
+      editingPosPaletteId = p.id;
+      el("addPosPaletteBtn").textContent = "Aggiorna";
+    }));
+    list.querySelectorAll("[data-pos-del]").forEach((btn) => btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-pos-del");
+      const p = state.positionPalettes.find((x) => x.id === id);
+      if (!confirm(`Eliminare la palette "${p ? p.name : id}"?`)) return;
+      state.positionPalettes = state.positionPalettes.filter((x) => x.id !== id);
+      saveState(); renderPositionPalettes(); renderEffects();
+    }));
+  }
+  let editingPosPaletteId = null;
+  el("addPosPaletteBtn").addEventListener("click", () => {
+    const name = el("posPaletteName").value.trim();
+    const pan = clampPct(el("posPalettePan").value);
+    const tilt = clampPct(el("posPaletteTilt").value);
+    if (!name) { logLine("err", "serve un nome per la palette"); return; }
+    if (editingPosPaletteId) {
+      const p = state.positionPalettes.find((x) => x.id === editingPosPaletteId);
+      if (p) { p.name = name; p.pan = pan; p.tilt = tilt; }
+      editingPosPaletteId = null;
+      el("addPosPaletteBtn").textContent = "Salva";
+    } else {
+      state.positionPalettes.push({ id: uid(), name, pan, tilt });
+    }
+    el("posPaletteName").value = "";
+    saveState(); renderPositionPalettes(); renderEffects();
   });
 
   el("presetApplyBtn").addEventListener("click", () => {
@@ -1656,7 +2094,8 @@
       if (tok === "clear") { newSelection = new Set(); lastTouchedChannel = null; i++; continue; }
       if (tok === "record") {
         const name = tokens.slice(i + 1).join(" ").trim() || `Cue ${state.cues.length + 1}`;
-        state.cues.push({ id: uid(), name, note: "", fadeInSeconds: 2, fadeOutSeconds: 2, values: Array.from(base) });
+        const effectsRunning = state.effects.filter((e) => e.running).map((e) => e.id);
+        state.cues.push({ id: uid(), name, note: "", fadeInSeconds: 2, fadeOutSeconds: 2, values: Array.from(base), effectsRunning });
         saveState();
         logLine("sys", `cue "${name}" registrata`);
         renderCues();
@@ -1733,7 +2172,9 @@
       const cue = state.cues.find((c) => c.id === btn.getAttribute("data-update-cue"));
       if (!cue) return;
       if (!confirm(`Sovrascrivere la cue "${cue.name}" con lo stato attuale? I livelli precedenti andranno persi.`)) return;
-      cue.values = Array.from(base); saveState(); logLine("sys", `cue "${cue.name}" aggiornata`);
+      cue.values = Array.from(base);
+      cue.effectsRunning = state.effects.filter((e) => e.running).map((e) => e.id);
+      saveState(); logLine("sys", `cue "${cue.name}" aggiornata`);
     }));
     body.querySelectorAll("[data-del-cue]").forEach((btn) => btn.addEventListener("click", () => {
       const id = btn.getAttribute("data-del-cue");
@@ -1766,7 +2207,8 @@
   }
 
   el("recordCueBtn").addEventListener("click", () => {
-    state.cues.push({ id: uid(), name: `Cue ${state.cues.length + 1}`, note: "", fadeInSeconds: 2, fadeOutSeconds: 2, values: Array.from(base) });
+    const effectsRunning = state.effects.filter((e) => e.running).map((e) => e.id);
+    state.cues.push({ id: uid(), name: `Cue ${state.cues.length + 1}`, note: "", fadeInSeconds: 2, fadeOutSeconds: 2, values: Array.from(base), effectsRunning });
     saveState(); renderAll();
   });
   const goNextCue = () => goToCue(cueCursor + 1 < state.cues.length ? cueCursor + 1 : 0);
@@ -1798,6 +2240,7 @@
     stopFade();
     cueCursor = idx;
     renderCues();
+    applyCueEffects(cue.effectsRunning || []);
     const startBase = Float64Array.from(base);
     const target = cue.values;
     const inMs = Math.max(0, cue.fadeInSeconds) * 1000;
@@ -1970,6 +2413,7 @@
     renderChanGrid();
     renderParamPanel();
     renderSubmasters();
+    renderEffects();
     renderPresetPage();
     renderCues();
     renderButtons();
