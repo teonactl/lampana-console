@@ -389,10 +389,10 @@
       <div class="section-head"><div><div class="eyebrow">Simple Desk</div><h2>Fader canali</h2></div></div>
       <div class="fader-bank" id="chanGrid"></div>
       <div class="cmdline-row">
-        <input type="text" id="cmdLine" placeholder="es. 1 thru 4 at 50   /   1 full   /   record   /   go" autocomplete="off">
+        <input type="text" id="cmdLine" placeholder="es. 1 t 4 a 50   /   1 f   /   1 thru 4 sneak 80 5   /   record   /   go" autocomplete="off">
         <button class="primary" id="cmdEnterBtn">Enter</button>
       </div>
-      <div class="cmd-hint">comandi: &lt;chan&gt; &middot; thru &lt;chan&gt; &middot; + &lt;chan&gt; &middot; at &lt;0-100|full|out&gt; &middot; full &middot; out &middot; clear &middot; record [nome] &middot; go [numero]</div>
+      <div class="cmd-hint">comandi: &lt;chan&gt; &middot; thru/t &lt;chan&gt; &middot; + &lt;chan&gt; &middot; - &lt;chan&gt; &middot; at/a &lt;0-100|full|out&gt; &middot; full/f &middot; out/o &middot; clear/c &middot; sneak &lt;0-100|full|out&gt; [secondi] (fade invece di scatto, default 3s) &middot; record [nome] &middot; go [numero]</div>
     </section>
 
     <section>
@@ -2283,6 +2283,33 @@
       base[pt.address + levelIndex(prof)] = levelByte;
     }
   }
+  // "Sneak": come "at", ma fade nel tempo invece di uno scatto istantaneo
+  // (stile Eos: utile per correzioni live senza un taglio visibile).
+  // Default 3s se non si specifica un tempo esplicito dopo il livello.
+  const DEFAULT_SNEAK_SEC = 3;
+  let sneakHandle = null;
+  function sneakSelectionTo(ids, levelByte, timeSec) {
+    if (sneakHandle) { cancelAnimationFrame(sneakHandle); sneakHandle = null; }
+    const addrs = [];
+    for (const id of ids) {
+      const pt = patchById(id);
+      const prof = pt && profileById(pt.profileId);
+      if (pt && prof) addrs.push(pt.address + levelIndex(prof));
+    }
+    if (addrs.length === 0) return;
+    if (timeSec <= 0) { for (const addr of addrs) base[addr] = levelByte; syncAllManualChannels(); renderParamPanel(); pushOut(); return; }
+    const from = {};
+    for (const addr of addrs) from[addr] = base[addr];
+    const t0 = performance.now();
+    const durMs = timeSec * 1000;
+    const tick = (now) => {
+      const k = Math.min(1, (now - t0) / durMs);
+      for (const addr of addrs) base[addr] = Math.round(from[addr] + (levelByte - from[addr]) * k);
+      renderParamPanel(); syncAllManualChannels(); pushOut();
+      sneakHandle = k < 1 ? requestAnimationFrame(tick) : null;
+    };
+    sneakHandle = requestAnimationFrame(tick);
+  }
 
   function runCommand(raw) {
     const line = raw.trim();
@@ -2303,7 +2330,7 @@
         lastTouchedChannel = n;
         i++; continue;
       }
-      if (tok === "thru" && i + 1 < tokens.length && /^\d+$/.test(tokens[i + 1])) {
+      if ((tok === "thru" || tok === "t") && i + 1 < tokens.length && /^\d+$/.test(tokens[i + 1])) {
         const target = parseInt(tokens[i + 1], 10);
         const from = lastTouchedChannel;
         if (from == null) { logLine("err", "thru richiede un channel di partenza"); i += 2; continue; }
@@ -2328,7 +2355,7 @@
         if (pt) newSelection.delete(pt.id);
         i += 2; continue;
       }
-      if ((tok === "at" || tok === "@") && i + 1 < tokens.length) {
+      if ((tok === "at" || tok === "@" || tok === "a") && i + 1 < tokens.length) {
         // "at <0-100>" (percentuale) oppure le parole chiave "full"/"out"
         // (stesso significato di scrivere "full"/"out" da soli, ma come
         // argomento di "at" -- sintassi valida su una vera consolle Eos).
@@ -2336,9 +2363,9 @@
         let levelByte = null;
         if (/^\d+$/.test(nextTok)) {
           levelByte = Math.round(Math.max(0, Math.min(100, parseInt(nextTok, 10))) * 2.55);
-        } else if (nextTok === "full") {
+        } else if (nextTok === "full" || nextTok === "f") {
           levelByte = 255;
-        } else if (nextTok === "out" || nextTok === "min") {
+        } else if (nextTok === "out" || nextTok === "min" || nextTok === "o") {
           levelByte = 0;
         }
         if (levelByte !== null) {
@@ -2348,9 +2375,27 @@
           i += 2; continue;
         }
       }
-      if (tok === "full") { setLevelForSelection(newSelection !== null ? newSelection : selection, 255); i++; continue; }
-      if (tok === "out") { setLevelForSelection(newSelection !== null ? newSelection : selection, 0); i++; continue; }
-      if (tok === "clear") { newSelection = new Set(); lastTouchedChannel = null; i++; continue; }
+      if (tok === "sneak" && i + 1 < tokens.length) {
+        // Come "at", ma con un fade (default 3s, o esplicito come secondo
+        // argomento dopo il livello: "sneak 80 5" = verso 80% in 5s).
+        const nextTok = tokens[i + 1];
+        let levelByte = null;
+        if (/^\d+$/.test(nextTok)) levelByte = Math.round(Math.max(0, Math.min(100, parseInt(nextTok, 10))) * 2.55);
+        else if (nextTok === "full" || nextTok === "f") levelByte = 255;
+        else if (nextTok === "out" || nextTok === "min" || nextTok === "o") levelByte = 0;
+        if (levelByte !== null) {
+          const ids = newSelection !== null ? newSelection : selection;
+          const timeTok = tokens[i + 2];
+          const hasTime = timeTok && /^\d+(\.\d+)?$/.test(timeTok);
+          const timeSec = hasTime ? parseFloat(timeTok) : DEFAULT_SNEAK_SEC;
+          if (ids.size === 0) logLine("err", "nessun channel selezionato");
+          else { sneakSelectionTo(ids, levelByte, timeSec); logLine("sys", `sneak verso ${nextTok} in ${timeSec}s`); }
+          i += hasTime ? 3 : 2; continue;
+        }
+      }
+      if (tok === "full" || tok === "f") { setLevelForSelection(newSelection !== null ? newSelection : selection, 255); i++; continue; }
+      if (tok === "out" || tok === "o") { setLevelForSelection(newSelection !== null ? newSelection : selection, 0); i++; continue; }
+      if (tok === "clear" || tok === "c") { newSelection = new Set(); lastTouchedChannel = null; i++; continue; }
       if (tok === "record") {
         const name = tokens.slice(i + 1).join(" ").trim() || `Cue ${state.cues.length + 1}`;
         const effectsRunning = state.effects.filter((e) => e.running).map((e) => e.id);
