@@ -163,7 +163,7 @@
   .patch-form { display: grid; grid-template-columns: 90px 1.4fr 110px 1fr auto; gap: 10px; align-items: end; margin-bottom: 14px; }
   @media (max-width: 820px) { .patch-form { grid-template-columns: 1fr 1fr; } }
 
-  .new-palette-form { display: grid; grid-template-columns: 1fr 110px 110px auto; gap: 10px; align-items: end; margin-bottom: 14px; }
+  .new-palette-form { display: grid; grid-template-columns: 1fr 100px 100px 90px auto; gap: 10px; align-items: end; margin-bottom: 14px; }
   @media (max-width: 700px) { .new-palette-form { grid-template-columns: 1fr 1fr; } }
   .xy-pad { position: relative; width: 180px; height: 180px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); touch-action: none; cursor: crosshair; }
   .xy-pad::before, .xy-pad::after { content: ""; position: absolute; background: var(--line); }
@@ -315,7 +315,7 @@
   .preset-build-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin: 14px 0; }
   .preset-build-grid .pb-field label { font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: var(--ink-dim); display: block; margin-bottom: 3px; }
   .preset-build-grid .pb-field input { width: 100%; }
-  .preset-apply-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--line); }
+  .preset-apply-form { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 10px; align-items: end; margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--line); }
   @media (max-width: 700px) { .preset-apply-form { grid-template-columns: 1fr; } }
   .ofl-mode-row {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -520,6 +520,7 @@
         <div><label class="field-label" for="presetApplyChannel">Channel patchato</label><select id="presetApplyChannel"></select></div>
         <div><label class="field-label" for="presetApplyPreset">Preset</label><select id="presetApplyPreset"></select></div>
         <button class="primary" id="presetApplyBtn">Applica</button>
+        <button class="ghost" id="presetMakeBtnBtn" title="Crea un pulsante che richiama questo preset su questo channel">+ Pulsante</button>
       </div>
     </section>
 
@@ -529,8 +530,7 @@
         <div>
           <div class="eyebrow" style="margin-bottom:6px;">Test dal vivo (opzionale)</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <select id="posTestPan" style="min-width:170px;"></select>
-            <select id="posTestTilt" style="min-width:170px;"></select>
+            <select id="posTestMover" style="min-width:220px;"></select>
           </div>
           <div class="xy-pad" id="posXYPad"><div class="xy-dot" id="posXYDot"></div></div>
         </div>
@@ -538,6 +538,7 @@
           <div><label class="field-label" for="posPaletteName">Nome</label><input type="text" id="posPaletteName" placeholder="es. Centro palco"></div>
           <div><label class="field-label" for="posPalettePan">Pan (%)</label><input type="number" id="posPalettePan" min="0" max="100" value="50"></div>
           <div><label class="field-label" for="posPaletteTilt">Tilt (%)</label><input type="number" id="posPaletteTilt" min="0" max="100" value="50"></div>
+          <div><label class="field-label" for="posPaletteTime" title="Durata del movimento quando questa posizione viene richiamata (da un pulsante) o usata come velocita' di un effetto Cerchio">Tempo (s)</label><input type="number" id="posPaletteTime" min="0" step="0.1" value="2"></div>
           <button class="primary" id="addPosPaletteBtn">Salva</button>
         </div>
       </div>
@@ -659,7 +660,7 @@
     </section>
   </div>
 
-  <footer>SOM 0x7E &middot; label DMX 0x06 &middot; EOM 0xE7 &middot; frame = start code + 512 canali</footer>
+  <footer id="dmxFooter"><span id="dmxFooterSummary">nessun canale in movimento</span></footer>
 </div>
 
 <script>
@@ -690,9 +691,9 @@
   }
   function defaultPositionPalettes() {
     return [
-      { id: "pos-centro", name: "Centro", pan: 50, tilt: 50 },
-      { id: "pos-sx", name: "Sinistra", pan: 25, tilt: 50 },
-      { id: "pos-dx", name: "Destra", pan: 75, tilt: 50 },
+      { id: "pos-centro", name: "Centro", pan: 50, tilt: 50, time: 2 },
+      { id: "pos-sx", name: "Sinistra", pan: 25, tilt: 50, time: 2 },
+      { id: "pos-dx", name: "Destra", pan: 75, tilt: 50, time: 2 },
     ];
   }
 
@@ -736,6 +737,7 @@
   if (!Array.isArray(state.buttons)) state.buttons = [];
   if (!Array.isArray(state.effects)) state.effects = [];
   if (!Array.isArray(state.positionPalettes)) state.positionPalettes = defaultPositionPalettes();
+  for (const p of state.positionPalettes) if (typeof p.time !== "number") p.time = 2;
   if (typeof state.master !== "number") state.master = 100;
   for (const p of state.profiles) {
     if (!Array.isArray(p.presets)) p.presets = [];
@@ -810,7 +812,33 @@
   function pushOut() {
     recomputeOutput();
     renderChanGrid();
+    renderDmxFooter();
     sendDmxFrame().catch((e) => logLine("err", e.message));
+  }
+
+  // Riassunto live nel footer di quali address DMX stanno davvero
+  // cambiando (diff rispetto all'ultimo output mostrato) -- un address
+  // toccato da uno slider/preset ci appare un attimo e poi sparisce (torna
+  // stabile), uno pilotato da un effetto in corso ci resta sempre dato che
+  // cambia ad ogni frame. Throttle separato dall'invio USB: il testo non ha
+  // bisogno di aggiornarsi a 30+ volte al secondo per essere leggibile.
+  const dmxFooterSnapshot = new Uint8Array(513);
+  let dmxFooterLastRender = 0;
+  const DMX_FOOTER_THROTTLE_MS = 150;
+  function renderDmxFooter() {
+    const now = performance.now();
+    if (now - dmxFooterLastRender < DMX_FOOTER_THROTTLE_MS) return;
+    dmxFooterLastRender = now;
+    const changed = [];
+    for (let addr = 1; addr < output.length; addr++) {
+      if (output[addr] !== dmxFooterSnapshot[addr]) changed.push(addr);
+    }
+    dmxFooterSnapshot.set(output);
+    const out = el("dmxFooterSummary");
+    if (changed.length === 0) { out.textContent = "nessun canale in movimento"; return; }
+    const shown = changed.slice(0, 24);
+    out.textContent = shown.map((addr) => `#${addr}=${output[addr]}`).join("   ")
+      + (changed.length > shown.length ? `   (+${changed.length - shown.length} altri)` : "");
   }
 
   // ---------- EFFETTI: onde/chase, cerchi pan/tilt, strobe ----------
@@ -830,20 +858,34 @@
     if (!prof) return null;
     return pt.address + levelIndex(prof);
   }
-  // Elenco di OGNI singolo canale indirizzabile di ogni fixture patchata
-  // (non solo il canale dimmer/livello) -- serve per i picker Pan/Tilt, dove
-  // serve scegliere esattamente il sotto-canale giusto dentro il profilo.
-  function addressableSlotOptions(selectedAddr) {
-    let html = `<option value="">-- scegli --</option>`;
+  // Fixture patchate il cui profilo ha SIA un canale "Pan" SIA un canale
+  // "Tilt" riconoscibile dal nome (stessa euristica di detectChannelIdx,
+  // usata per i colori) -- solo queste sono "motorizzati" dal punto di
+  // vista dell'utente, a differenza del vecchio picker che elencava ogni
+  // singolo sotto-canale di ogni fixture (confuso: ci finiva anche uno
+  // Strobe scelto per sbaglio al posto di un Pan).
+  function moverPatchList() {
+    const out = [];
     for (const pt of [...state.patch].sort((a, b) => a.channel - b.channel)) {
       const prof = profileById(pt.profileId);
       if (!prof) continue;
-      prof.channels.forEach((chanName, idx) => {
-        const addr = pt.address + idx;
-        html += `<option value="${addr}" ${addr === selectedAddr ? "selected" : ""}>ch${pt.channel} ${escapeHtml(pt.label || prof.name)} &middot; ${escapeHtml(chanName)} (#${addr})</option>`;
-      });
+      const idxPan = detectChannelIdx(prof, /pan/i);
+      const idxTilt = detectChannelIdx(prof, /tilt/i);
+      if (idxPan == null || idxTilt == null) continue;
+      out.push({ pt, prof, idxPan, idxTilt });
     }
+    return out;
+  }
+  function moverSelectOptions(selectedPatchId) {
+    const movers = moverPatchList();
+    if (movers.length === 0) return `<option value="">-- nessun motorizzato patchato (serve un profilo con canali "Pan" e "Tilt") --</option>`;
+    let html = `<option value="">-- scegli fixture --</option>`;
+    for (const m of movers) html += `<option value="${m.pt.id}" ${m.pt.id === selectedPatchId ? "selected" : ""}>ch${m.pt.channel} ${escapeHtml(m.pt.label || m.prof.name)}</option>`;
     return html;
+  }
+  function moverAddrs(patchId) {
+    const m = moverPatchList().find((x) => x.pt.id === patchId);
+    return m ? { panAddr: m.pt.address + m.idxPan, tiltAddr: m.pt.address + m.idxTilt } : { panAddr: null, tiltAddr: null };
   }
   function applyEffectsToOutput(nowMs) {
     for (const eff of state.effects) {
@@ -865,8 +907,12 @@
           output[addr] = clampByte(centerVal + unit * amp);
         });
       } else if (eff.type === "circle") {
-        if (eff.panAddr) output[eff.panAddr] = clampByte((eff.centerPan / 100) * 255 + Math.sin(basePhase) * (eff.sizePan / 100) * 127.5);
-        if (eff.tiltAddr) output[eff.tiltAddr] = clampByte((eff.centerTilt / 100) * 255 + Math.cos(basePhase) * (eff.sizeTilt / 100) * 127.5);
+        // moverPatchId e' la fonte di verita' (segue la fixture anche se
+        // viene ripatchata su un address diverso); panAddr/tiltAddr restano
+        // come fallback per effetti creati prima di questo campo.
+        const resolved = eff.moverPatchId ? moverAddrs(eff.moverPatchId) : { panAddr: eff.panAddr, tiltAddr: eff.tiltAddr };
+        if (resolved.panAddr) output[resolved.panAddr] = clampByte((eff.centerPan / 100) * 255 + Math.sin(basePhase) * (eff.sizePan / 100) * 127.5);
+        if (resolved.tiltAddr) output[resolved.tiltAddr] = clampByte((eff.centerTilt / 100) * 255 + Math.cos(basePhase) * (eff.sizeTilt / 100) * 127.5);
       } else if (eff.type === "strobe") {
         const wrapped = ((basePhase % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
         const on = wrapped < (2 * Math.PI * eff.size / 100);
@@ -1725,8 +1771,7 @@
           </div>
         </div>
         <div class="effect-fields" ${eff.type !== "circle" ? "hidden" : ""}>
-          <div><label class="field-label">Channel Pan</label><select data-eff-pan="${eff.id}">${addressableSlotOptions(eff.panAddr)}</select></div>
-          <div><label class="field-label">Channel Tilt</label><select data-eff-tilt="${eff.id}">${addressableSlotOptions(eff.tiltAddr)}</select></div>
+          <div><label class="field-label">Fixture (motorizzato)</label><select data-eff-mover="${eff.id}">${moverSelectOptions(eff.moverPatchId)}</select></div>
           <div><label class="field-label">Posizione centrale</label><select data-eff-pospalette="${eff.id}">${positionPaletteOptions()}</select></div>
           <div><label class="field-label">Centro Pan (%)</label><input type="number" min="0" max="100" value="${eff.centerPan}" data-eff-centerpan="${eff.id}"></div>
           <div><label class="field-label">Centro Tilt (%)</label><input type="number" min="0" max="100" value="${eff.centerTilt}" data-eff-centertilt="${eff.id}"></div>
@@ -1757,11 +1802,8 @@
     list.querySelectorAll("[data-eff-dir]").forEach((sel) => sel.addEventListener("change", () => {
       const eff = effectById(sel.getAttribute("data-eff-dir")); if (eff) { eff.direction = parseInt(sel.value, 10); saveState(); }
     }));
-    list.querySelectorAll("[data-eff-pan]").forEach((sel) => sel.addEventListener("change", () => {
-      const eff = effectById(sel.getAttribute("data-eff-pan")); if (eff) { eff.panAddr = sel.value ? parseInt(sel.value, 10) : null; saveState(); }
-    }));
-    list.querySelectorAll("[data-eff-tilt]").forEach((sel) => sel.addEventListener("change", () => {
-      const eff = effectById(sel.getAttribute("data-eff-tilt")); if (eff) { eff.tiltAddr = sel.value ? parseInt(sel.value, 10) : null; saveState(); }
+    list.querySelectorAll("[data-eff-mover]").forEach((sel) => sel.addEventListener("change", () => {
+      const eff = effectById(sel.getAttribute("data-eff-mover")); if (eff) { eff.moverPatchId = sel.value || null; saveState(); }
     }));
     list.querySelectorAll("[data-eff-pospalette]").forEach((sel) => sel.addEventListener("change", () => {
       const eff = effectById(sel.getAttribute("data-eff-pospalette"));
@@ -1838,7 +1880,7 @@
     return Object.assign({
       id: uid(), name: `Effetto ${state.effects.length + 1}`, type: "wave",
       channelIds: [], shape: "sine", center: 50, size: 50, phaseDeg: 45, speedSec: 2, direction: 1,
-      panAddr: null, tiltAddr: null, centerPan: 50, centerTilt: 50, sizePan: 50, sizeTilt: 50,
+      moverPatchId: null, centerPan: 50, centerTilt: 50, sizePan: 50, sizeTilt: 50,
       running: false, startedAt: 0,
     }, overrides);
   }
@@ -1854,10 +1896,17 @@
     if (kind === "onda") eff = newBlankEffect({ name: "Onda lenta", type: "wave", shape: "sine", speedSec: 4, phaseDeg: 30, channelIds: [...selection] });
     else if (kind === "chase") eff = newBlankEffect({ name: "Chase veloce", type: "wave", shape: "square", speedSec: 0.6, size: 100, phaseDeg: Math.round(360 / Math.max(1, selection.size)), channelIds: [...selection] });
     else if (kind === "strobe") eff = newBlankEffect({ name: "Strobe", type: "strobe", speedSec: 0.1, size: 50, channelIds: [...selection] });
-    else eff = newBlankEffect({ name: "Cerchio", type: "circle", speedSec: 3 });
+    else {
+      // Se e' selezionata in Live esattamente una fixture tra i motorizzati
+      // patchati, la propone gia' pronta -- altrimenti resta da scegliere
+      // nella card (nessun modo affidabile di indovinare quale fixture tra piu' selezionate).
+      const movers = moverPatchList();
+      const selectedMoverIds = [...selection].filter((id) => movers.some((m) => m.pt.id === id));
+      eff = newBlankEffect({ name: "Cerchio", type: "circle", speedSec: 3, moverPatchId: selectedMoverIds.length === 1 ? selectedMoverIds[0] : null });
+    }
     state.effects.push(eff);
     saveState(); renderEffects();
-    logLine("sys", `effetto "${eff.name}" creato` + (kind === "cerchio" ? " -- scegli Pan e Tilt nella card qui sotto" : ` su ${selection.size} channel`));
+    logLine("sys", `effetto "${eff.name}" creato` + (kind === "cerchio" ? (eff.moverPatchId ? "" : " -- scegli la fixture nella card qui sotto") : ` su ${selection.size} channel`));
   }
   document.querySelectorAll("[data-eff-template]").forEach((btn) => btn.addEventListener("click", () => pushEffectTemplate(btn.getAttribute("data-eff-template"))));
   el("addEffectBtn").addEventListener("click", () => {
@@ -2059,15 +2108,13 @@
   });
 
   // ---------- PRESET: palette Posizione/Movimento (pan/tilt in %) ----------
-  // Test dal vivo: panAddr/tiltAddr sono stato di SESSIONE (non salvati,
-  // stesso principio di blackoutActive/selection) -- servono solo a scegliere
-  // su quale coppia di sotto-canali reali inviare pan/tilt mentre si
-  // regola la palette, cosi' si vede davvero muovere la fixture.
-  let testPanAddr = null, testTiltAddr = null;
+  // Test dal vivo: testMoverId/testPanAddr/testTiltAddr sono stato di
+  // SESSIONE (non salvati, stesso principio di blackoutActive/selection) --
+  // si sceglie una FIXTURE tra i motorizzati patchati (non un sotto-canale
+  // grezzo), e Pan/Tilt si risolvono da soli via moverAddrs().
+  let testMoverId = null, testPanAddr = null, testTiltAddr = null;
   function renderPosTestSelectors() {
-    const panSel = el("posTestPan"), tiltSel = el("posTestTilt");
-    panSel.innerHTML = addressableSlotOptions(testPanAddr);
-    tiltSel.innerHTML = addressableSlotOptions(testTiltAddr);
+    el("posTestMover").innerHTML = moverSelectOptions(testMoverId);
   }
   function updateXYDotFromPct(pan, tilt) {
     el("posXYDot").style.left = `${pan}%`;
@@ -2082,8 +2129,33 @@
     if (testTiltAddr != null) base[testTiltAddr] = Math.round(tilt / 100 * 255);
     syncAllManualChannels(); renderParamPanel(); pushOut();
   }
-  el("posTestPan").addEventListener("change", () => { testPanAddr = el("posTestPan").value ? parseInt(el("posTestPan").value, 10) : null; setTestPosition(clampPct(el("posPalettePan").value), clampPct(el("posPaletteTilt").value)); });
-  el("posTestTilt").addEventListener("change", () => { testTiltAddr = el("posTestTilt").value ? parseInt(el("posTestTilt").value, 10) : null; setTestPosition(clampPct(el("posPalettePan").value), clampPct(el("posPaletteTilt").value)); });
+  // "Prova" di una palette: muove dal valore ATTUALE del pad verso il
+  // target nel Tempo impostato (invece di saltare di scatto), cosi' si
+  // vede/sente davvero come si comporta il movimento, non solo il punto
+  // d'arrivo -- stesso principio del fade delle cue, ma qui e' innescato a
+  // mano per un singolo test, non da un GO.
+  let testMoveHandle = null;
+  function testMoveTo(pan, tilt, timeSec) {
+    if (testPanAddr == null && testTiltAddr == null) { logLine("err", "scegli prima una fixture in \"Test dal vivo\" qui sopra"); return; }
+    if (testMoveHandle) { cancelAnimationFrame(testMoveHandle); testMoveHandle = null; }
+    if (timeSec <= 0) { setTestPosition(pan, tilt); return; }
+    const fromPan = clampPct(el("posPalettePan").value);
+    const fromTilt = clampPct(el("posPaletteTilt").value);
+    const t0 = performance.now();
+    const durMs = timeSec * 1000;
+    const tick = (now) => {
+      const k = Math.min(1, (now - t0) / durMs);
+      setTestPosition(Math.round(fromPan + (pan - fromPan) * k), Math.round(fromTilt + (tilt - fromTilt) * k));
+      testMoveHandle = k < 1 ? requestAnimationFrame(tick) : null;
+    };
+    testMoveHandle = requestAnimationFrame(tick);
+  }
+  el("posTestMover").addEventListener("change", () => {
+    testMoverId = el("posTestMover").value || null;
+    const resolved = testMoverId ? moverAddrs(testMoverId) : { panAddr: null, tiltAddr: null };
+    testPanAddr = resolved.panAddr; testTiltAddr = resolved.tiltAddr;
+    setTestPosition(clampPct(el("posPalettePan").value), clampPct(el("posPaletteTilt").value));
+  });
   el("posPalettePan").addEventListener("input", () => setTestPosition(clampPct(el("posPalettePan").value), clampPct(el("posPaletteTilt").value)));
   el("posPaletteTilt").addEventListener("input", () => setTestPosition(clampPct(el("posPalettePan").value), clampPct(el("posPaletteTilt").value)));
   let draggingXY = false;
@@ -2108,18 +2180,45 @@
       row.className = "palette-row";
       row.innerHTML = `
         <span class="name">${escapeHtml(p.name)}</span>
-        <span class="range-note">pan ${p.pan}% &middot; tilt ${p.tilt}%</span>
+        <span class="range-note">pan ${p.pan}% &middot; tilt ${p.tilt}% &middot; ${p.time}s</span>
         <div class="row-actions">
+          <button class="small" data-pos-test="${p.id}" title="Prova il movimento verso questa posizione, nel tempo impostato">&#9654; Prova</button>
           <button data-pos-edit="${p.id}">Modifica</button>
+          <button class="small ghost" data-pos-makeeffect="${p.id}" title="Crea un effetto Cerchio con questa posizione come centro (il Tempo diventa il periodo del cerchio)">+ Effetto</button>
+          <button class="small ghost" data-pos-makebtn="${p.id}" title="Crea un pulsante che porta il motorizzato scelto in 'Test dal vivo' qui">+ Pulsante</button>
           <button class="danger" data-pos-del="${p.id}">&times;</button>
         </div>
       `;
       list.appendChild(row);
     }
+    list.querySelectorAll("[data-pos-test]").forEach((btn) => btn.addEventListener("click", () => {
+      const p = state.positionPalettes.find((x) => x.id === btn.getAttribute("data-pos-test"));
+      if (p) testMoveTo(p.pan, p.tilt, p.time);
+    }));
+    list.querySelectorAll("[data-pos-makeeffect]").forEach((btn) => btn.addEventListener("click", () => {
+      const p = state.positionPalettes.find((x) => x.id === btn.getAttribute("data-pos-makeeffect"));
+      if (!p) return;
+      const eff = newBlankEffect({ name: p.name, type: "circle", centerPan: p.pan, centerTilt: p.tilt, speedSec: Math.max(0.1, p.time), moverPatchId: testMoverId });
+      state.effects.push(eff);
+      saveState(); renderEffects();
+      logLine("sys", `effetto "${p.name}" creato nella sezione Effetti` + (testMoverId ? "" : " -- scegli ancora la fixture nella card"));
+    }));
+    list.querySelectorAll("[data-pos-makebtn]").forEach((btn) => btn.addEventListener("click", () => {
+      const p = state.positionPalettes.find((x) => x.id === btn.getAttribute("data-pos-makebtn"));
+      if (!p) return;
+      if (testPanAddr == null && testTiltAddr == null) { logLine("err", "scegli prima una fixture in \"Test dal vivo\" qui sopra"); return; }
+      const levels = {};
+      if (testPanAddr != null) levels[testPanAddr] = Math.round(p.pan / 100 * 255);
+      if (testTiltAddr != null) levels[testTiltAddr] = Math.round(p.tilt / 100 * 255);
+      state.buttons.push({ id: uid(), name: p.name, type: "scene", levels });
+      saveState(); renderButtons();
+      logLine("sys", `pulsante "${p.name}" creato nella sezione Pulsanti`);
+    }));
     list.querySelectorAll("[data-pos-edit]").forEach((btn) => btn.addEventListener("click", () => {
       const p = state.positionPalettes.find((x) => x.id === btn.getAttribute("data-pos-edit"));
       if (!p) return;
       el("posPaletteName").value = p.name;
+      el("posPaletteTime").value = p.time;
       setTestPosition(p.pan, p.tilt);
       editingPosPaletteId = p.id;
       el("addPosPaletteBtn").textContent = "Aggiorna";
@@ -2137,14 +2236,15 @@
     const name = el("posPaletteName").value.trim();
     const pan = clampPct(el("posPalettePan").value);
     const tilt = clampPct(el("posPaletteTilt").value);
+    const time = Math.max(0, parseFloat(el("posPaletteTime").value) || 0);
     if (!name) { logLine("err", "serve un nome per la palette"); return; }
     if (editingPosPaletteId) {
       const p = state.positionPalettes.find((x) => x.id === editingPosPaletteId);
-      if (p) { p.name = name; p.pan = pan; p.tilt = tilt; }
+      if (p) { p.name = name; p.pan = pan; p.tilt = tilt; p.time = time; }
       editingPosPaletteId = null;
       el("addPosPaletteBtn").textContent = "Salva";
     } else {
-      state.positionPalettes.push({ id: uid(), name, pan, tilt });
+      state.positionPalettes.push({ id: uid(), name, pan, tilt, time });
     }
     el("posPaletteName").value = "";
     saveState(); renderPositionPalettes(); renderEffects();
@@ -2160,6 +2260,18 @@
     syncAllManualChannels();
     pushOut();
     logLine("sys", `preset "${preset.name}" applicato a chan ${pt.channel}`);
+  });
+
+  el("presetMakeBtnBtn").addEventListener("click", () => {
+    const pt = patchById(el("presetApplyChannel").value);
+    const prof = pt && profileById(pt.profileId);
+    const preset = prof && (prof.presets || []).find((pr) => pr.id === el("presetApplyPreset").value);
+    if (!pt || !prof || !preset) { logLine("err", "seleziona channel e preset validi"); return; }
+    const levels = {};
+    preset.values.forEach((v, idx) => { levels[pt.address + idx] = v; });
+    state.buttons.push({ id: uid(), name: `${preset.name} (ch${pt.channel})`, type: "scene", levels });
+    saveState(); renderButtons();
+    logLine("sys", `pulsante "${preset.name} (ch${pt.channel})" creato nella sezione Pulsanti`);
   });
 
   // ---------- LIVE: command line stile Eos ----------
